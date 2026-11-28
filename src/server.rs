@@ -29,6 +29,7 @@ pub async fn build_state(core: sentin8::shell::ServiceCore) -> anyhow::Result<Ap
 pub fn routes(router: axum::Router<AppState>) -> axum::Router<AppState> {
     router
         .route("/v1/health", get(handlers::health))
+        .route("/v1/admin/ui/{page}", get(crate::admin::render_page))
         .route("/v1/tools", get(handlers::list_tools))
         .route("/mcp", post(handlers::mcp))
 }

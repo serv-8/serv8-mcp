@@ -22,3 +22,9 @@ BEGIN
         RAISE EXCEPTION 'serv8:mcp must hold no tables; found %', n;
     END IF;
 END $$;
+
+-- The audit journal is append-only to the service and updatable only for
+-- the relay watermark. No DELETE: an audit trail that can be deleted is
+-- not an audit trail, and the pusher is what marks a row delivered.
+GRANT SELECT, INSERT, UPDATE (pushed, pushed_at) ON mcp.audit_journal
+    TO serv8_mcp_service;

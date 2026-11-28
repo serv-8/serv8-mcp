@@ -13,6 +13,7 @@
 #![deny(missing_docs)]
 
 /// Pure domain logic: the protocol contract and the exposure rules.
+pub mod admin;
 pub mod domain;
 /// HTTP handlers.
 pub mod handlers;
