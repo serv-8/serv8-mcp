@@ -1,0 +1,244 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Serv8:MCP",
+    "description": "The stateless Model Context Protocol surface: a declared tool registry, JSON-Schema argument validation, caller-bearer passthrough, and the owning service as the authorization and audit authority.",
+    "license": {
+      "name": "Apache-2.0"
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/mcp": {
+      "post": {
+        "tags": [
+          "tools"
+        ],
+        "summary": "Handle one MCP call.",
+        "description": "The listener refuses every request while disabled, whatever token the request\ncarries: a capability this broad is opt-in.",
+        "operationId": "mcp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonRpcRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A JSON-RPC response, which may carry an error object"
+          },
+          "503": {
+            "description": "The listener is disabled"
+          }
+        }
+      }
+    },
+    "/v1/admin/ui/{page}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Render one page definition.",
+        "description": "An unknown route is a 404 rather than a blank page, because Dash builds its\nsidebar from the same list and a route that is not in it is a bug rather than a\nuser gesture.",
+        "operationId": "render_page",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "description": "Page route",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page definition"
+          },
+          "404": {
+            "description": "No such page"
+          }
+        },
+        "security": [
+          {
+            "serv8:mcp:admin": []
+          }
+        ]
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Liveness probe.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Service is alive"
+          }
+        }
+      }
+    },
+    "/v1/tools": {
+      "get": {
+        "tags": [
+          "tools"
+        ],
+        "summary": "List the exposed tools. Operator introspection, not an MCP resource.",
+        "operationId": "list_tools",
+        "responses": {
+          "200": {
+            "description": "The declared tool set"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "JsonRpcError": {
+        "type": "object",
+        "description": "A JSON-RPC error object.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The protocol code."
+          },
+          "data": {
+            "description": "Structured detail, when there is any."
+          },
+          "message": {
+            "type": "string",
+            "description": "A short message."
+          }
+        }
+      },
+      "JsonRpcRequest": {
+        "type": "object",
+        "description": "One JSON-RPC request.",
+        "required": [
+          "jsonrpc",
+          "id",
+          "method"
+        ],
+        "properties": {
+          "id": {
+            "description": "The request identifier, echoed in the response."
+          },
+          "jsonrpc": {
+            "type": "string",
+            "description": "Always `2.0`."
+          },
+          "method": {
+            "type": "string",
+            "description": "The method: `initialize`, `tools/list`, `tools/call`."
+          },
+          "params": {
+            "description": "The method's parameters."
+          }
+        }
+      },
+      "JsonRpcResponse": {
+        "type": "object",
+        "description": "One JSON-RPC response.",
+        "required": [
+          "jsonrpc",
+          "id"
+        ],
+        "properties": {
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonRpcError",
+                "description": "The error, on failure."
+              }
+            ]
+          },
+          "id": {
+            "description": "The request identifier."
+          },
+          "jsonrpc": {
+            "type": "string",
+            "description": "Always `2.0`."
+          },
+          "result": {
+            "description": "The result, on success."
+          }
+        }
+      },
+      "ToolListing": {
+        "type": "object",
+        "description": "The operator's introspection of the exposed tool set.",
+        "required": [
+          "exposed",
+          "tools"
+        ],
+        "properties": {
+          "exposed": {
+            "type": "boolean",
+            "description": "Whether the listener answers at all."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolSummary"
+            },
+            "description": "The declared tools."
+          }
+        }
+      },
+      "ToolSummary": {
+        "type": "object",
+        "description": "One tool summary.",
+        "required": [
+          "name",
+          "service_type",
+          "kind",
+          "required_scope"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`read` or `write`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "required_scope": {
+            "type": "string",
+            "description": "The scope the owning service decides against."
+          },
+          "service_type": {
+            "type": "string",
+            "description": "The owning service."
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "health",
+      "description": "Liveness"
+    },
+    {
+      "name": "tools",
+      "description": "The MCP surface"
+    }
+  ]
+}
