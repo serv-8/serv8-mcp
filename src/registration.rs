@@ -1,0 +1,76 @@
+// SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+// SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+// SPDX-FileCopyrightText: Copyright Contributors to the Serv8:MCP
+// SPDX-License-Identifier: Apache-2.0
+
+//! Service self-registration data for Serv8:MCP.
+//!
+//! The adapter has no role and no tables: it holds no credential of its own and
+//! persists nothing. What it declares is the two scopes an operator surface needs
+//! and the tool actions it exposes.
+//!
+//! See `registry.md` and `DESIGN.md` section 4.
+
+use sentin8::registration::{AdminScope, M2mGrant, Registration, SqlMigration};
+
+const SQL_1_INIT: &str = include_str!("../sql/init.sql");
+
+const ADMIN_SCOPES: &[AdminScope] = &[
+    AdminScope::Tuple("serv8:mcp:admin", "serv8:mcp:tool:read"),
+    AdminScope::Tuple("serv8:mcp:admin", "serv8:mcp:tool:call"),
+];
+
+const M2M_GRANTS: &[M2mGrant] = &[
+    // The adapter calls the owning services with the CALLER's bearer, so it
+    // needs no produce grant of its own: it publishes no event. What it does
+    // need is the identity its outbound calls present when a machine caller's
+    // certificate is the credential.
+    M2mGrant {
+        workload: "serv8:mcp",
+        scopes: &["sentin8:bus:consume"],
+    },
+    M2mGrant {
+        workload: "mcp",
+        scopes: &["sentin8:bus:consume"],
+    },
+    M2mGrant {
+        workload: "mcp-audit",
+        scopes: &["sentin8:sys:audit:write"],
+    },
+];
+
+/// Print the registration JSON for the CLI.
+///
+/// # Errors
+///
+/// Propagates a serialization failure rather than emitting a partial document.
+pub fn print(section: Option<String>) -> anyhow::Result<()> {
+    let reg = Registration {
+        service_type: "serv8:mcp",
+        subdomain: "mcp",
+        health_path: "/v1/health",
+        exposure: "internal",
+        admin_scopes: ADMIN_SCOPES,
+        error_codes: &[],
+        consent_providers: &[],
+        consent_flows: &[],
+        admin_ui: None,
+        sql_migrations: vec![SqlMigration {
+            version: 1,
+            name: "init",
+            sql: SQL_1_INIT,
+        }],
+        // No PostgreSQL role: this service holds no connection.
+        pg_roles: &[],
+        policies: &[],
+        relations: &[],
+        event_triggers: &[],
+        schedules: &[],
+        audit_findings: None,
+        service_actions: None,
+        m2m_grants: Some(M2M_GRANTS),
+        openapi_url: "/openapi.json",
+        openapi: crate::openapi::dump,
+    };
+    sentin8::registration::print_registration(section, &reg, crate::openapi::dump)
+}

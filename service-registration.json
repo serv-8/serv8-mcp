@@ -1,0 +1,17 @@
+{
+  "vertical": "serv8",
+  "services": [
+    {
+      "service_type": "serv8:mcp",
+      "binary": "serv8-mcp",
+      "subdomain": "mcp",
+      "health_path": "/v1/health",
+      "exposure": "internal",
+      "start_priority": 40,
+      "telemetry_property": {
+        "slug": "mcp",
+        "name": "Serv8:MCP Telemetry"
+      }
+    }
+  ]
+}
