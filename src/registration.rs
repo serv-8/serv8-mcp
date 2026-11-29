@@ -11,7 +11,9 @@
 //!
 //! See `registry.md` and `DESIGN.md` section 4.
 
-use sentin8::registration::{AdminScope, M2mGrant, Registration, SqlMigration};
+use sentin8::registration::{
+    AdminScope, M2mGrant, PgRole, Registration, SqlMigration,
+};
 
 /// The pages Sentin8:Dash renders for this service.
 ///
@@ -50,6 +52,16 @@ const M2M_GRANTS: &[M2mGrant] = &[
         workload: "mcp-audit",
         scopes: &["sentin8:sys:audit:write"],
     },
+    // The database-free HostContextResolver's resolve workload: on a
+    // cache miss it calls Sys `GET /v1/resolve/hostname` with this
+    // certificate identity (sentin8-tls context.rs `resolve_transport`).
+    // Without it the resolve 401s and every tenant hostname answers 421
+    // (Misdirected Request) - the app shows "Could not load".
+    M2mGrant {
+        workload: "serv8-mcp-tls",
+        scopes: &["sentin8:sys:instances:read"],
+    },
+
 ];
 
 /// Print the registration JSON for the CLI.
@@ -77,8 +89,18 @@ pub fn print(section: Option<String>) -> anyhow::Result<()> {
             name: "init",
             sql: SQL_1_INIT,
         }],
-        // No PostgreSQL role: this service holds no connection.
-        pg_roles: &[],
+        // The shell always builds a capped pool from the service identity
+        // (`SERV8_MCP_DATABASE_URL` → `service_database_url("serv8:mcp")`), so
+        // the adapter needs a role even though it owns no DOMAIN tables. It
+        // holds only the substrate `outbox` and `audit_journal` (the shared
+        // plumbing), which the migration grants.
+        pg_roles: &[PgRole {
+            scope: "serv8:mcp:read",
+            role: "serv8_mcp_service",
+            bypass_rls: false,
+            database: "serv8",
+            cross_schema_grants: &[],
+        }],
         policies: &[],
         relations: &[],
         event_triggers: &[],
