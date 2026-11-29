@@ -12,7 +12,7 @@
 //! See `registry.md` and `DESIGN.md` section 4.
 
 use sentin8::registration::{
-    AdminScope, M2mGrant, PgRole, Registration, SqlMigration,
+    AdminScope, M2mGrant, PgRole, PolicySetDecl, Registration, SqlMigration,
 };
 
 /// The pages Sentin8:Dash renders for this service.
@@ -34,6 +34,39 @@ const ADMIN_SCOPES: &[AdminScope] = &[
     AdminScope::Tuple("serv8:mcp:admin", "serv8:mcp:tool:read"),
     AdminScope::Tuple("serv8:mcp:admin", "serv8:mcp:tool:call"),
 ];
+
+const POLICIES: &[PolicySetDecl] = &[PolicySetDecl {
+    policy_set_name: "serv8-mcp-authorization",
+    description: "The tool plane. Listing is tenant-gated; calling a tool is an execution and needs the call scope.",
+    policies: r#"
+permit(
+    principal,
+    action == Action::"serv8:mcp:tool:read",
+    resource
+) when {
+    principal.env_id != ""
+    && (principal.scopes.contains("serv8:mcp:tool:read")
+        || principal.scopes.contains("serv8:mcp:admin"))
+};
+
+permit(
+    principal,
+    action == Action::"serv8:mcp:tool:call",
+    resource
+) when {
+    principal.scopes.contains("serv8:mcp:tool:call")
+    || principal.scopes.contains("serv8:mcp:admin")
+};
+"#,
+    schema: Some(
+        r#"entity User { scopes: Set<String>, env_id: String };
+entity Resource;
+action "serv8:mcp:tool:call" appliesTo { principal: [User], resource: [Resource] };
+action "serv8:mcp:tool:read" appliesTo { principal: [User], resource: [Resource] };"#,
+    ),
+    mode: "enforced",
+    default_enabled: true,
+}];
 
 const M2M_GRANTS: &[M2mGrant] = &[
     // The adapter calls the owning services with the CALLER's bearer, so it
@@ -101,7 +134,7 @@ pub fn print(section: Option<String>) -> anyhow::Result<()> {
             database: "serv8",
             cross_schema_grants: &[],
         }],
-        policies: &[],
+        policies: POLICIES,
         relations: &[],
         event_triggers: &[],
         schedules: &[],
