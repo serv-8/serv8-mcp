@@ -13,8 +13,11 @@ Every MCP tool maps to an existing public endpoint on an owning service. The MCP
 process calls that endpoint with the caller's own identity, so the Shield decision
 and the audit entry are identical to a direct API call.
 
-**Owns:** nothing. It has no schema, no outbox, and no journal beyond its own
-structured logs.
+**Owns:** no domain state. The schema holds only the two substrate tables every
+service carries - `outbox` (the relay it publishes adapter telemetry through) and
+`audit_journal` (the spill journal the shell's audit pusher drains) - which are
+shared plumbing, not domain state. The `init.sql` assertion fails if any table
+beyond those two appears in the `mcp` schema.
 
 **Does not own:** the domain (the other ten services), identity
 (`sentin8-auth`), the authorization decision (Shield), or the tool catalogue
@@ -136,12 +139,14 @@ exactly as it would be for the platform agent plane.
 
 ## 3. Data Model
 
-None. There are no tables. This is a stated architectural constraint, not an
+No domain tables. The `mcp` schema holds exactly the two substrate tables every
+shell-booted service carries - `outbox` and `audit_journal` - and the migration's
+assertion refuses any third. This is a stated architectural constraint, not an
 omission: a stateful MCP process would become a second system of record with its
 own authorization and audit gaps.
 
-The only persisted artefacts are structured logs (request id, tool name, target
-service, status, duration) emitted to the platform log plane.
+The only other persisted artefacts are structured logs (request id, tool name,
+target service, status, duration) emitted to the platform log plane.
 
 ## 4. API Surface
 
@@ -195,6 +200,14 @@ Each closes a real attack or misuse path, not a hypothetical one.
   access tokens are accepted. A password, an OAuth authorization-code token, or a
   delegated token acting on behalf of another user is refused. This is stated in
   the design, not left to the authorization layer to discover.
+- **Every boot-time identity is declared.** The shell spawns the Shield hot-reload
+  consumer, the outbox relay, and the audit pusher; each authenticates with its own
+  certificate at the TLS handshake, so each has a workload row. The hot-reload
+  consumer is `serv8:mcp-policy` (`{service_type}-policy`), the stat emitter's
+  short form is `mcp-policy`, the relay is `serv8:mcp`, and the pusher is
+  `mcp-audit`. An undeclared identity is a 401 on every call and a retry every two
+  seconds for the life of the process, and the adapter then serves from its
+  boot-loaded policy sets without ever hot-reloading.
 - **Identity passthrough.** The caller's bearer is forwarded, never exchanged for
   a broader one. The caller keeps their own limits, so an MCP client can do
   exactly what its principal may do and nothing more. MCP never mints a token and
@@ -257,7 +270,8 @@ flowchart TD
 
 ## 8. Invariants, Insecure-Defaults Rejected, Unsafe Rationale
 
-1. The MCP process holds no domain state and no tables.
+1. The MCP process holds no domain state and no domain tables; the schema carries
+   only the `outbox` and `audit_journal` substrate tables.
 2. Authorization is decided by the owning service, never by the adapter.
 3. The audit of record is written by the owning service.
 4. A write tool cannot bypass the autonomy gate of the caller's binding.

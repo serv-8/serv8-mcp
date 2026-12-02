@@ -81,6 +81,23 @@ const M2M_GRANTS: &[M2mGrant] = &[
         workload: "mcp",
         scopes: &["sentin8:bus:consume"],
     },
+    // The Shield hot-reload consumer the shell spawns on every boot does not
+    // use the service's own client: it presents the `{service_type}-policy`
+    // certificate at the Bus TLS handshake and consumes the `policy` stream
+    // family with it (`sentin8_shield::runtime::policy_bus_client`). The
+    // short form is the stat emitter's identity, declared alongside it for
+    // the same reason every other service declares the pair. Without these
+    // rows every consume is a 401 and the retry runs every two seconds for
+    // the life of the process: the adapter then serves from its boot-loaded
+    // policy sets and never hot-reloads (`DESIGN.md` section 5).
+    M2mGrant {
+        workload: "serv8:mcp-policy",
+        scopes: &["sentin8:bus:consume", "sentin8:stat:measure"],
+    },
+    M2mGrant {
+        workload: "mcp-policy",
+        scopes: &["sentin8:bus:consume", "sentin8:stat:measure"],
+    },
     M2mGrant {
         workload: "mcp-audit",
         scopes: &["sentin8:sys:audit:write"],
@@ -94,7 +111,6 @@ const M2M_GRANTS: &[M2mGrant] = &[
         workload: "serv8-mcp-tls",
         scopes: &["sentin8:sys:instances:read"],
     },
-
 ];
 
 /// Print the registration JSON for the CLI.

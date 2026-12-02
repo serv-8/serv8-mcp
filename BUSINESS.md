@@ -21,6 +21,7 @@ creating a privileged back door.
 | Tool catalogue | A declared set of read and write tools over the vertical's data |
 | Resource access | Structured reads of services, incidents, problems, CIs, changes, SLA risk |
 | Identity passthrough | The caller's own identity, never a shared integration credential |
+| Declared workload identities | Every background credential the process presents is declared at enrollment, so hot-reload and telemetry fail loudly at enrollment rather than silently in the log |
 | Gate propagation | A write that needs approval returns a structured pending result |
 | Introspection | A REST listing of the exposed tool set for operators |
 

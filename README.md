@@ -34,7 +34,10 @@ graph TD
 - Declared tool registry: tool name, owning service, method, path, required scope,
   read or write.
 - Argument schema per tool.
-- No tables, no cache, no authorization state.
+- No domain tables, no cache, no authorization state; the schema carries only the
+  `outbox` and `audit_journal` substrate tables the shell's relay and audit pusher
+  drain.
+- A declared workload row for every boot-time identity the shell spawns.
 
 ## Rationale, Trade-offs, and Alternatives
 
@@ -53,13 +56,15 @@ applies.
 
 ## Internal Implementation & Invariants
 
-- No domain state and no tables.
+- No domain state and no domain tables.
 - Authorization is decided by the owning service.
 - The audit of record is written by the owning service.
 - A write tool cannot bypass the caller's autonomy gate.
 - The caller's bearer is forwarded, never broadened.
 - Every tool is declared in configuration.
 - Every tool has a JSON Schema and validates before dispatch.
+- Every boot-time identity is declared: an undeclared workload is a permanent 401
+  on its background task, not a degraded one.
 
 ## Development
 
