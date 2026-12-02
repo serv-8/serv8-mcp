@@ -14,10 +14,10 @@ process calls that endpoint with the caller's own identity, so the Shield decisi
 and the audit entry are identical to a direct API call.
 
 **Owns:** no domain state. The schema holds only the two substrate tables every
-service carries - `outbox` (the relay it publishes adapter telemetry through) and
-`audit_journal` (the spill journal the shell's audit pusher drains) - which are
-shared plumbing, not domain state. The `init.sql` assertion fails if any table
-beyond those two appears in the `mcp` schema.
+service carries - `outbox` and `audit_journal` - which are shared plumbing, not
+domain state: the relay drains the first and the shell's audit pusher drains the
+second. `init.sql` asserts that no third table exists in the `mcp` schema, which
+is what keeps the adapter from quietly growing a store of its own.
 
 **Does not own:** the domain (the other ten services), identity
 (`sentin8-auth`), the authorization decision (Shield), or the tool catalogue

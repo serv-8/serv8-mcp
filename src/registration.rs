@@ -163,3 +163,77 @@ pub fn print(section: Option<String>) -> anyhow::Result<()> {
     };
     sentin8::registration::print_registration(section, &reg, crate::openapi::dump)
 }
+
+#[cfg(test)]
+mod tests {
+    //! The grant set is a boot contract, not a convenience list: the shell
+    //! spawns the hot-reload consumer, the outbox relay, and the audit pusher
+    //! on every start, and each authenticates with its own certificate. An
+    //! undeclared identity is a 401 on every call plus a retry every two
+    //! seconds for the life of the process (`DESIGN.md` section 5), so the
+    //! assertion here is what keeps that defect from returning quietly.
+
+    use super::M2M_GRANTS;
+
+    /// The identities the shell presents at a Bus or Sys TLS handshake.
+    ///
+    /// `serv8:mcp` and `mcp` are the service's own client in the colon and
+    /// leaf forms (the outbox relay uses the colon form); the `-policy` pair
+    /// is the Shield hot-reload consumer and the stat emitter; `mcp-audit` is
+    /// the journal pusher; `serv8-mcp-tls` is the host resolver.
+    const BOOT_IDENTITIES: &[&str] = &[
+        "serv8:mcp",
+        "mcp",
+        "serv8:mcp-policy",
+        "mcp-policy",
+        "mcp-audit",
+        "serv8-mcp-tls",
+    ];
+
+    #[test]
+    fn every_boot_identity_is_declared() {
+        let declared: Vec<&str> = M2M_GRANTS.iter().map(|g| g.workload).collect();
+        for identity in BOOT_IDENTITIES {
+            assert!(
+                declared.contains(identity),
+                "the shell presents '{identity}' on boot but no grant declares it; \
+                 an undeclared workload 401s every consume forever"
+            );
+        }
+    }
+
+    #[test]
+    fn the_policy_consumer_may_consume_and_measure() {
+        // The hot-reload consumer reads the `policy` family (consume) and
+        // reports decisions (measure). A grant missing either scope is a
+        // silent degradation: the consumer connects and then 403s, or the
+        // stat emitter drops frames.
+        for workload in ["serv8:mcp-policy", "mcp-policy"] {
+            let grant = M2M_GRANTS
+                .iter()
+                .find(|g| g.workload == workload)
+                .unwrap_or_else(|| panic!("'{workload}' is not declared"));
+            for scope in ["sentin8:bus:consume", "sentin8:stat:measure"] {
+                assert!(
+                    grant.scopes.contains(&scope),
+                    "'{workload}' is declared without '{scope}'"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn no_workload_is_declared_twice() {
+        // Two rows for one identity means the second silently replaces the
+        // first at enrollment, so the effective scope set is whichever the
+        // upsert wrote last.
+        let mut seen = std::collections::HashSet::new();
+        for grant in M2M_GRANTS {
+            assert!(
+                seen.insert(grant.workload),
+                "workload '{}' is declared more than once",
+                grant.workload
+            );
+        }
+    }
+}
