@@ -1,5 +1,7 @@
 # Serv8:MCP - Model Context Protocol Service
 
+**Website: [serv.sentin8.dev](https://serv.sentin8.dev/)** - the product pages, the design of record per service, and the security model.
+
 ## Summary
 
 Serv8:MCP exposes the vertical's system of record to external agent runtimes over
